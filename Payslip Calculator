@@ -1,0 +1,200 @@
+import { useState, useMemo } from "react";
+
+function Field({
+  label,
+  value,
+  onChange,
+  prefix,
+  suffix,
+  placeholder = "0",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  prefix?: string;
+  suffix?: string;
+  placeholder?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="text-[11px] font-medium text-white/40 uppercase tracking-widest">{label}</label>
+      <div
+        className={`border-2 border-solid rounded-[16px] overflow-clip relative flex items-center transition-all duration-200 ${
+          focused
+            ? "border-white shadow-[0_0_0_4px_rgba(255,255,255,0.07)]"
+            : "border-white/25"
+        }`}
+      >
+        {prefix && (
+          <span className="pl-5 text-white/35 text-sm select-none">{prefix}</span>
+        )}
+        <input
+          type="number"
+          min="0"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={placeholder}
+          className={`flex-1 bg-transparent py-3.5 text-white placeholder-white/15 text-sm outline-none ${prefix ? "pl-2 pr-5" : "px-5"}`}
+        />
+        {suffix && (
+          <span className="pr-5 text-white/35 text-xs select-none">{suffix}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ResultRow({
+  label,
+  value,
+  highlight = false,
+  negative = false,
+}: {
+  label: string;
+  value: string;
+  highlight?: boolean;
+  negative?: boolean;
+}) {
+  return (
+    <div className={`flex items-center justify-between py-2.5 border-b border-white/8 last:border-0 ${highlight ? "opacity-100" : "opacity-80"}`}>
+      <span className={`text-xs ${highlight ? "text-white/70" : "text-white/40"}`}>{label}</span>
+      <span className={`font-semibold tabular-nums text-sm ${highlight ? "text-white" : negative ? "text-red-400/80" : "text-white/70"}`}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="border-2 border-solid border-white/20 rounded-[16px] px-6 py-5 flex flex-col gap-1 flex-1">
+      <p className="text-[10px] text-white/35 uppercase tracking-widest">{label}</p>
+      <p className="text-white text-xl font-bold tabular-nums leading-tight">{value}</p>
+      {sub && <p className="text-white/30 text-[10px] tabular-nums">{sub}</p>}
+    </div>
+  );
+}
+
+function fmt(n: number) {
+  return n.toLocaleString("en-NZ", { style: "currency", currency: "NZD", minimumFractionDigits: 2 });
+}
+
+export default function App() {
+  const [hours, setHours] = useState("");
+  const [rate, setRate] = useState("");
+  const [holidayPct, setHolidayPct] = useState("");
+  const [taxPct, setTaxPct] = useState("");
+
+  const calc = useMemo(() => {
+    const h = parseFloat(hours) || 0;
+    const r = parseFloat(rate) || 0;
+    const hpct = parseFloat(holidayPct) || 0;
+    const tpct = parseFloat(taxPct) || 0;
+
+    const weeklyGross = h * r;
+    const holidayPay = weeklyGross * (hpct / 100);
+    const weeklyTotal = weeklyGross + holidayPay;
+    const weeklyTax = weeklyTotal * (tpct / 100);
+    const weeklyNet = weeklyTotal - weeklyTax;
+    const yearlyGross = weeklyTotal * 52;
+    const yearlyNet = weeklyNet * 52;
+    const monthlyGross = yearlyGross / 12;
+    const monthlyNet = yearlyNet / 12;
+
+    return { weeklyGross, holidayPay, weeklyTotal, weeklyTax, weeklyNet, yearlyGross, yearlyNet, monthlyGross, monthlyNet };
+  }, [hours, rate, holidayPct, taxPct]);
+
+  const hasValues = (parseFloat(hours) || 0) > 0 && (parseFloat(rate) || 0) > 0;
+  const v = (n: number) => (hasValues ? fmt(n) : "—");
+
+  return (
+    <div className="size-full bg-[#0d0d0d] flex items-center justify-center">
+      <div className="w-[1100px] h-[680px] flex gap-10">
+
+        {/* LEFT — header + inputs */}
+        <div className="flex flex-col justify-between w-[420px] shrink-0 py-10">
+          <div>
+            <p className="text-white/25 text-[11px] uppercase tracking-[0.2em] mb-2">Pay Slip</p>
+            <h1 className="text-white text-4xl font-bold tracking-tight leading-none">Calculator</h1>
+            <p className="text-white/30 text-sm mt-3">Enter your details to see your weekly and annual pay breakdown.</p>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <Field label="Hours Worked" value={hours} onChange={setHours} suffix="hrs / wk" placeholder="40" />
+            <Field label="Pay Rate" value={rate} onChange={setRate} prefix="$" suffix="/ hr" placeholder="25.00" />
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Holiday Pay" value={holidayPct} onChange={setHolidayPct} suffix="%" placeholder="8" />
+              <Field label="Tax Bracket" value={taxPct} onChange={setTaxPct} suffix="%" placeholder="17.5" />
+            </div>
+          </div>
+
+          <p className="text-white/15 text-[11px]">All figures in NZD · Based on 52 working weeks</p>
+        </div>
+
+        {/* DIVIDER */}
+        <div className="w-px bg-white/8 self-stretch my-10" />
+
+        {/* RIGHT — results */}
+        <div className="flex-1 flex flex-col justify-between py-10 gap-8">
+
+          {/* Weekly stat cards */}
+          <div>
+            <p className="text-[11px] text-white/30 uppercase tracking-widest mb-4">Weekly</p>
+            <div className="flex gap-4">
+              <StatCard label="Gross" value={v(calc.weeklyGross)} />
+              <StatCard
+                label={`Holiday Pay (${holidayPct || "0"}%)`}
+                value={v(calc.holidayPay)}
+              />
+              <StatCard
+                label={`Tax (${taxPct || "0"}%)`}
+                value={hasValues ? `− ${fmt(calc.weeklyTax)}` : "—"}
+              />
+              <StatCard label="Net Take-Home" value={v(calc.weeklyNet)} />
+            </div>
+          </div>
+
+          {/* Breakdown table */}
+          <div>
+            <p className="text-[11px] text-white/30 uppercase tracking-widest mb-3">Breakdown</p>
+            <div className="border-2 border-white/10 rounded-[16px] px-5 py-2">
+              <ResultRow label="Weekly Gross (hours × rate)" value={v(calc.weeklyGross)} />
+              <ResultRow label={`Holiday Pay (${holidayPct || "0"}%)`} value={v(calc.holidayPay)} />
+              <ResultRow label="Weekly Total (before tax)" value={v(calc.weeklyTotal)} highlight />
+              <ResultRow label={`Income Tax (${taxPct || "0"}%)`} value={hasValues ? `− ${fmt(calc.weeklyTax)}` : "—"} negative />
+              <ResultRow label="Weekly Net" value={v(calc.weeklyNet)} highlight />
+            </div>
+          </div>
+
+          {/* Monthly + Annual */}
+          <div>
+            <p className="text-[11px] text-white/30 uppercase tracking-widest mb-4">Monthly & Annual</p>
+            <div className="flex gap-4">
+              <div className="border-2 border-solid border-white/15 rounded-[16px] px-5 py-4 flex-1">
+                <p className="text-[10px] text-white/35 uppercase tracking-widest mb-1">Monthly Gross</p>
+                <p className="text-white/45 text-lg font-bold tabular-nums">{v(calc.monthlyGross)}</p>
+              </div>
+              <div className="border-2 border-solid border-white/25 rounded-[16px] px-5 py-4 flex-1">
+                <p className="text-[10px] text-white/35 uppercase tracking-widest mb-1">Monthly Net</p>
+                <p className="text-white/70 text-lg font-bold tabular-nums">{v(calc.monthlyNet)}</p>
+              </div>
+              <div className="border-2 border-solid border-white/20 rounded-[16px] px-5 py-4 flex-1">
+                <p className="text-[10px] text-white/35 uppercase tracking-widest mb-1">Yearly Gross</p>
+                <p className="text-white/50 text-lg font-bold tabular-nums">{v(calc.yearlyGross)}</p>
+              </div>
+              <div className="border-2 border-solid border-white rounded-[16px] px-5 py-4 flex-1">
+                <p className="text-[10px] text-white/50 uppercase tracking-widest mb-1">Yearly Net</p>
+                <p className="text-white text-lg font-bold tabular-nums">{v(calc.yearlyNet)}</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}
